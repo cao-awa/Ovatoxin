@@ -22,6 +22,30 @@ Every component in this chapter is a ``Component``, so the following rules apply
 * Immediately before a draw block runs again, ``reset()`` restores the values the component was **created** with — caption, URL, checked state, geometry, style and handlers that were set during the previous pass. It does not reset the component's identity, its node or its children, and it deliberately leaves live collections such as ``ListView.items`` and ``ComboBox.items`` alone.
 * A component with no style of its own starts with a white fill (``Style.DEFAULT_COLOR``) and leaves text at the toolkit's default dark colour until ``style { foreground = ... }`` sets one; [Div](#div) is transparent by design, the [Toast](#toast) overlay is transparent too, [VideoPane](#videopane) is black so letterbox bars hide the page, and [Link](#link) is blue by default.
 
+### Context menus
+
+Every component has a context menu, opened by a right-click, through ``menu { ... }``. The block is a normal drawing surface: its items are declared with ``draw``, and the menu itself is a [FlexBox](#flexbox) that stacks them vertically.
+
+```kotlin
+draw(TextField()) { input ->
+    input.menu {
+        draw(Button("Option 1")) { button ->
+            button.onClick { println("First") }
+        }
+        draw(Button("Option 2")) { button ->
+            button.onClick { println("Second") }
+        }
+        draw(FlexBox()) { row ->
+            row.layout {
+                draw(TextField("Option 3")) { }
+            }
+        }
+    }
+}
+```
+
+A primary click inside the menu runs the item's own handler and then dismisses the menu; clicking outside or pressing ``Escape`` dismisses it too. Like every other value set during a draw, the menu is rebuilt when the component is drawn again, so ``reset()`` removes it as well.
+
 ## Label
 
 ``Label`` is a form label: a short piece of text that names the control next to it. It carries no content of its own; the content belongs to the item it labels.

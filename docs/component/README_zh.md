@@ -21,6 +21,30 @@
 * 每次绘制块重新执行之前，``reset()``会把组件恢复到**创建时**的值——标题、URL、勾选状态、几何、样式以及上一轮设置过的处理器都会被还原；它不会改变组件的身份、节点或子组件，也会刻意保留``ListView.items``、``ComboBox.items``这类实时集合；
 * 没有自己样式的组件起始为白色填充（``Style.DEFAULT_COLOR``），在``style { foreground = ... }``设置之前文字使用工具包默认的深色；[Div](#div)按设计透明，[Toast](#toast)的浮层也是透明的，[VideoPane](#videopane)按设计是黑色以便黑边挡住页面，[Link](#link)默认是蓝色。
 
+### 右键菜单
+
+每个组件都可以通过``menu { ... }``声明右键菜单。块里是普通的绘制面：用``draw``声明菜单项，菜单本身是一个纵向排列子项的 [FlexBox](#flexbox)。
+
+```kotlin
+draw(TextField()) { input ->
+    input.menu {
+        draw(Button("Option 1")) { button ->
+            button.onClick { println("First") }
+        }
+        draw(Button("Option 2")) { button ->
+            button.onClick { println("Second") }
+        }
+        draw(FlexBox()) { row ->
+            row.layout {
+                draw(TextField("Option 3")) { }
+            }
+        }
+    }
+}
+```
+
+在菜单内按下主键会先执行菜单项自己的处理器，然后关闭菜单；点击菜单外或按``Escape``也会关闭。和绘制期间设置的其他值一样，组件再次绘制时菜单会被重新构建，所以``reset()``也会移除它。
+
 ## Label
 
 ``Label``是表单标签：一小段文字，用来标注旁边那个控件是什么。它自己不带内容，内容是它标的那一项的。

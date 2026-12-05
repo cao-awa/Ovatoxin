@@ -6,13 +6,16 @@ import com.github.kusa233.ovatoxin.runtime.Fx
 import com.github.kusa233.ovatoxin.state.State
 import com.github.kusa233.ovatoxin.style.Style
 import com.github.kusa233.ovatoxin.style.StyleVisual
+import com.github.kusa233.ovatoxin.widget.container.FlexBox
 import javafx.animation.Interpolator
 import javafx.animation.KeyFrame
 import javafx.animation.KeyValue
 import javafx.animation.Timeline
 import javafx.application.Platform
 import javafx.beans.property.SimpleDoubleProperty
+import javafx.event.EventHandler
 import javafx.scene.Node
+import javafx.scene.input.ContextMenuEvent
 import javafx.scene.input.MouseButton
 import javafx.util.Duration as FxDuration
 import kotlin.time.DurationUnit
@@ -194,6 +197,9 @@ abstract class Component<T : Component<T>> {
                 if (event.button == MouseButton.PRIMARY) performClick()
             }
         }
+        if (this.menuHost != null) {
+            installMenuHandler(created)
+        }
         onNodeCreated(created)
         return created
     }
@@ -214,6 +220,7 @@ abstract class Component<T : Component<T>> {
         stopStyleAnimation()
         this.displayedVisual = null
         this.appliedStyle = null
+        clearMenu()
         this.nodeRef?.let { onNodeDetached(it) }
         this.nodeRef = null
     }
@@ -232,6 +239,10 @@ abstract class Component<T : Component<T>> {
 
     /** Whether [onClick] was given a handler. */
     val hasOnClick: Boolean get() = this.clickHandler != null
+
+    private var menuHost: MenuHost? = null
+
+    private var menuHandler: EventHandler<ContextMenuEvent>? = null
 
     /**
      * Restores every value of this component to the default it was created with.
@@ -261,6 +272,7 @@ abstract class Component<T : Component<T>> {
         this.styleSpec.reset()
         this.visible = true
         this.clickHandler = null
+        clearMenu()
     }
 
     /**
@@ -300,6 +312,112 @@ abstract class Component<T : Component<T>> {
             previous?.invoke(this)
             handler(this)
         }
+    }
+
+    /**
+     * Gives this component a context menu, shown when it is right-clicked.
+     *
+     * The block is a normal drawing surface: its children are declared with `draw`, exactly like
+     * the children of a [FlexBox]. The menu itself is a [FlexBox] laid out as a column, so a
+     * [Button] is the usual menu item:
+     *
+     * ```kotlin
+     * draw(TextField()) { input ->
+     *     input.menu {
+     *         draw(Button("Option 1")) { button ->
+     *             button.onClick { println("First") }
+     *         }
+     *         draw(Button("Option 2")) { button ->
+     *             button.onClick { println("Second") }
+     *         }
+     *         draw(FlexBox()) { row ->
+     *             row.layout {
+     *                 draw(TextField("Option 3")) { }
+     *             }
+     *         }
+     *     }
+     * }
+     * ```
+     *
+     * A click on a primary mouse button inside the menu hides it after the item has run its own
+     * handler; a click outside or `Escape` also dismisses it. The menu is rebuilt from scratch
+     * when the component is drawn again, so it belongs inside the `draw` block like every other
+     * value of the component.
+     *
+     * @param content declares the items of the menu; it receives the menu surface, so `draw`
+     *   attaches the items to the menu rather than to the component around it.
+     * @return this component, so the call chains.
+     */
+    fun menu(content: SurfaceScope<FlexBox>.() -> Unit): T {
+        clearMenu()
+        this.menuHost = MenuHost(content)
+        this.nodeRef?.let { installMenuHandler(it) }
+        return this.self
+    }
+
+    /** The surface the menu items are drawn into, or `null` when this component has no menu. */
+    val menuSurface: FlexBox? get() = this.menuHost?.surface
+
+    /** Whether this component has a context menu. */
+    val hasMenu: Boolean get() = this.menuHost != null
+
+    /** Whether the context menu is currently open. */
+    val isMenuShowing: Boolean get() = this.menuHost?.isShowing == true
+
+    /**
+     * Opens the context menu at the given screen coordinates.
+     *
+     * Usually called by the right-click handling of the backing node; tests and custom gestures may
+     * call it directly. Does nothing when this component has no menu or has not been rendered.
+     */
+    fun showMenu(screenX: Double, screenY: Double) {
+        val host = this.menuHost ?: return
+        val node = this.builtNode ?: return
+        host.show(node, screenX, screenY)
+    }
+
+    /**
+     * Opens the context menu at the top-left corner of this component.
+     *
+     * Does nothing when the component has not been rendered yet, because there is no screen
+     * position to open it at.
+     */
+    fun showMenu() {
+        val node = this.builtNode ?: return
+        val bounds = node.localToScreen(node.boundsInLocal) ?: return
+        showMenu(bounds.minX, bounds.minY)
+    }
+
+    /** Hides the context menu, if it is open. */
+    fun hideMenu() {
+        this.menuHost?.hide()
+    }
+
+    private fun installMenuHandler(node: Node) {
+        val handler = EventHandler<ContextMenuEvent> { event ->
+            if (this.menuHost != null) {
+                showMenu(event.screenX, event.screenY)
+                event.consume()
+            }
+        }
+        this.menuHandler = handler
+        node.setOnContextMenuRequested(handler)
+    }
+
+    private fun removeMenuHandler(node: Node) {
+        val handler = this.menuHandler ?: return
+        this.menuHandler = null
+        // A subclass may have replaced the property in the meantime; only take back our own.
+        if (node.onContextMenuRequested === handler) {
+            node.setOnContextMenuRequested(null)
+        }
+    }
+
+    private fun clearMenu() {
+        val host = this.menuHost
+        this.menuHost = null
+        this.nodeRef?.let { removeMenuHandler(it) }
+        host?.dispose()
     }
 
     /**

@@ -26,18 +26,44 @@ import com.github.kusa233.ovatoxin.widget.text.TextArea
 import com.github.kusa233.ovatoxin.widget.input.TextField
 import com.github.kusa233.ovatoxin.widget.media.VideoPane
 import com.github.kusa233.ovatoxin.window.Frame
+import javafx.application.Platform
 import javafx.scene.paint.Color
 import kotlin.time.Duration.Companion.milliseconds
 
 fun main() {
     val frame = Frame("Ovatoxin - DSL demo", titleBarEnabled = false)
-    testI18N(frame)
+    testMenu(frame)
     frame.onClose {
         println("Closing '${this.title}'")
     }
     frame.show()
 }
 
+fun testMenu(frame: Frame) {
+    frame.layout {
+        draw(TextArea("Test text")) { text ->
+            layout {
+                x = 0.percent
+                y = 0.percent
+                width = 100.percent
+                height = 100.percent
+            }
+            text.menu {
+                draw(Button("Exit")) { button ->
+                    button.onClick {
+                        Platform.exit()
+                    }
+                }
+                draw(Button("Print")) { button ->
+                    button.onClick {
+                        println("Clicked")
+                    }
+                }
+                draw(Button("Nothing"))
+            }
+        }
+    }
+}
 
 internal fun seedDemoTranslations() {
     I18N.lang("zh-cn", "test.translation", "翻译测试")
